@@ -21,10 +21,15 @@ class TdsController extends Controller
 
     public function index(Request $request)
     {
-        $tab = $request->input('tab') === 'return' ? 'return' : 'deposits';
+        $tab = in_array($request->input('tab'), ['return', 'checks'], true) ? $request->input('tab') : 'deposits';
         [$cur, $qs] = $this->quarter($request);
         $data = ['tab' => $tab, 'quarters' => $qs, 'cur' => $cur, 'months' => TdsDue::months()];
-        if ($tab === 'deposits') {
+        if ($tab === 'checks') {
+            $fy = (int) $request->input('fy', $cur ? $cur['fy'] : \App\Support\TdsReturn::quarterOf(date('Y-m-d'))[0]);
+            [$from, $to] = \App\Support\TdsChecks::fyRange($fy);
+            $data += ['fy' => $fy, 'annual' => \App\Support\TdsChecks::annual($fy), 'nopan' => \App\Support\TdsChecks::noPan($from, $to), 'limits' => \App\Support\TdsChecks::LIMITS,
+                'recon' => session('tds_recon'), 'partyRows' => $cur ? \App\Support\TdsChecks::byPan(...\App\Support\TdsReturn::quarterRange($cur['fy'], $cur['q'])) : []];
+        } elseif ($tab === 'deposits') {
             $data['deposits'] = TdsReturn::deposits();
         } elseif ($cur) {
             [$from, $to] = TdsReturn::quarterRange($cur['fy'], $cur['q']);
@@ -75,5 +80,33 @@ class TdsController extends Controller
         foreach ($rows as $r) { fputcsv($h, array_map(fn($c) => (is_string($c) && preg_match('/^[=+@]/', $c)) ? "'" . $c : $c, $r)); }
         rewind($h); $csv = stream_get_contents($h); fclose($h);
         return response($csv, 200, ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="tds-' . $part . '-' . $cur['key'] . '.csv"']);
+    }
+
+    /** Compares an uploaded 26AS / AIS / TRACES list (CSV) with the books for the chosen quarter. */
+    public function reconcile(Request $request)
+    {
+        $request->validate(['file' => 'required|file|mimes:csv,txt|max:5120']);
+        [$cur] = $this->quarter($request);
+        if (!$cur) { return back()->withErrors(['Choose a quarter first.']); }
+        [$from, $to] = TdsReturn::quarterRange($cur['fy'], $cur['q']);
+        try { $rows = \App\Support\TdsChecks::reconcile($request->file('file')->getRealPath(), $from, $to); }
+        catch (\Throwable $e) { return back()->withErrors([$e->getMessage()]); }
+        return redirect('merchant/tds?tab=checks&q=' . $cur['key'])->with('tds_recon', $rows);
+    }
+
+    /** A Form 16A style certificate for each supplier in the quarter, laid out for printing or Save as PDF. */
+    public function certificate(Request $request)
+    {
+        [$cur] = $this->quarter($request);
+        abort_unless($cur, 404);
+        [$from, $to] = TdsReturn::quarterRange($cur['fy'], $cur['q']);
+        $chal = $this->challans($cur);
+        $groups = [];
+        foreach (TdsReturn::deductions($from, $to) as $d) {
+            $k = $d['pan'] !== '' ? $d['pan'] : 'name:' . $d['name'];
+            if ($request->filled('pan') && $d['pan'] !== strtoupper($request->input('pan'))) { continue; }
+            $groups[$k]['name'] = $d['name']; $groups[$k]['pan'] = $d['pan']; $groups[$k]['rows'][] = $d;
+        }
+        return view('tds.certificate', ['groups' => $groups, 'cur' => $cur, 'chal' => $chal, 'entity' => \App\Support\FinancialYears::entity(), 'form' => TdsReturn::formName($cur['fy'])]);
     }
 }
