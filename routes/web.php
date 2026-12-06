@@ -136,6 +136,7 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/inventorise/confirm', [\App\Http\Controllers\InventoriseScreenController::class,'confirm']);
    Route::post('/merchant/inventorise/create-party', [\App\Http\Controllers\InventoriseScreenController::class,'createParty']);
    Route::get('/merchant/gst-reports', [GstReportsController::class,'index']);
+   Route::get('/merchant/gst-reports/{return}.json', [GstReportsController::class,'json']);
    Route::get('/merchant/gst-reports/{table}.csv', [GstReportsController::class,'csv']);
    Route::get('/merchant/data-analytics', [AnalyticsController::class,'index']);
    Route::get('/merchant/financial-statements', [Schedule3Controller::class,'index']);

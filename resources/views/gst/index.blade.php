@@ -19,12 +19,23 @@
 <div class="fna-radios mb-2">@foreach($tabs as $k=>$tt)<label class="{{ $k===$tab ? 'on' : '' }}"><a href="?tab={{ $k }}&month={{ $ym }}" style="color:inherit;text-decoration:none">{{ $tt }}</a></label>@endforeach</div>
 <p class="text-muted" style="max-width:900px">Built from the invoices and bills you have <b>posted</b> in {{ $label }} (drafts and voided documents are left out). These are working papers for preparing the return; the filing itself is done on the GST portal.</p>
 
+@if($errors->any())<div class="alert alert-danger" style="max-width:1000px">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+<div class="fna-tablebox" style="max-width:1000px;padding:10px 14px;margin-bottom:10px">
+   <b>Files for the GST portal, {{ $label }}</b>
+   <div style="margin:6px 0">
+      <a class="btn btn-primary btn-sm" href="{{ url('merchant/gst-reports/gstr1.json?month='.$ym) }}">Download GSTR-1 file</a>
+      <a class="btn btn-primary btn-sm" href="{{ url('merchant/gst-reports/gstr3b.json?month='.$ym) }}">Download GSTR-3B file</a>
+   </div>
+   <div style="font-size:12.5px;color:var(--fna-muted)">On the portal: Returns, choose the month, then GSTR-1 (or GSTR-3B), Prepare offline, Upload. Nothing is filed until you submit there. The portal lists any error it finds in the file.</div>
+   @foreach($portal as $k=>$p)@foreach($p['warn'] as $w)<div style="font-size:12.5px;color:#a05a00">&bull; {{ $k==='gstr1' ? 'GSTR-1' : 'GSTR-3B' }}: {{ $w }}</div>@endforeach @endforeach
+</div>
+
 @if($tab==='3b')
 <div class="fna-tablebox gst" style="max-width:1000px"><table class="table">
    <thead><tr><th>Table 3.1 and 4 of GSTR-3B</th><th class="n">Taxable value</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th></tr></thead><tbody>
    <tr><td><b>3.1(a)</b> Outward taxable supplies (rated) <div class="text-muted" style="font-size:12px">{{ $d['sales_count'] }} sales invoice(s)@if($d['credit_notes']), less {{ $d['credit_notes'] }} credit note(s)@endif</div></td><td class="n">{{ $m($d['out']['taxable']) }}</td><td class="n">{{ $m($d['out']['igst']) }}</td><td class="n">{{ $m($d['out']['cgst']) }}</td><td class="n">{{ $m($d['out']['sgst']) }}</td></tr>
    <tr><td><b>3.1(c)</b> Nil-rated / exempt outward supplies <div class="text-muted" style="font-size:12px">invoice lines with GST at 0%</div></td><td class="n">{{ $m($d['nil']) }}</td><td class="n">-</td><td class="n">-</td><td class="n">-</td></tr>
-   <tr><td><b>4(A)</b> Input tax credit from purchase bills <div class="text-muted" style="font-size:12px">{{ $d['purchase_count'] }} purchase bill(s) booked in FNA@if($d['debit_notes']), less {{ $d['debit_notes'] }} debit note(s)@endif</div></td><td class="n">{{ $m($d['itc']['taxable']) }}</td><td class="n">{{ $m($d['itc']['igst']) }}</td><td class="n">{{ $m($d['itc']['cgst']) }}</td><td class="n">{{ $m($d['itc']['sgst']) }}</td></tr>
+   <tr><td><b>4(A)</b> Input tax credit from purchase bills <div class="text-muted" style="font-size:12px">{{ $d['purchase_count'] }} purchase bill(s) booked in FNA @if($d['debit_notes']), less {{ $d['debit_notes'] }} debit note(s)@endif</div></td><td class="n">{{ $m($d['itc']['taxable']) }}</td><td class="n">{{ $m($d['itc']['igst']) }}</td><td class="n">{{ $m($d['itc']['cgst']) }}</td><td class="n">{{ $m($d['itc']['sgst']) }}</td></tr>
    <tr class="tot"><td>Tax payable in cash (output tax less credit)</td><td></td>
       @foreach(['igst','cgst','sgst'] as $k)<td class="n" @if($d['net'][$k] < 0) style="color:#a05a00" @endif>{{ $d['net'][$k] >= 0 ? $m($d['net'][$k]) : '('.$m(-$d['net'][$k]).') carry forward' }}</td>@endforeach</tr>
    </tbody></table></div>
