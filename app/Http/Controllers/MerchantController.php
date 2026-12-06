@@ -128,12 +128,14 @@ class MerchantController extends Controller{
          'mobile' => 'required',
          'email' => 'required',
          'name' => 'required',
+         'tan' => ['nullable', 'regex:/^[A-Za-z]{4}[0-9]{5}[A-Za-z]$/'],
          'gst' => [function($attribute,$value,$fail){ $message = TaxId::error($value); if($message){ $fail($message); } }],
       ]);
       if(!empty($req->input('entity_id'))){
          $entity = Entity::where('merchant_id',Session::get('merchant_id'))->findOrFail($req->input('entity_id'));
          $entity->name = $name;
          $entity->gst_number = $gst;
+         $entity->tan = strtoupper(trim((string) $req->input('tan'))) ?: null;
          $entity->frequency = $frequency;
          $entity->address = $address; 
          $entity->city = $city;
@@ -151,6 +153,7 @@ class MerchantController extends Controller{
          $financial_year = $sy[0]."-".$ey[0];
          $entity = new Entity;
          $entity->gst_number = $gst;
+         $entity->tan = strtoupper(trim((string) $req->input('tan'))) ?: null;
          $entity->name = $name;
          $entity->frequency = $frequency;
          $entity->address = $address; 

@@ -122,4 +122,40 @@ class TdsChecks
         usort($rows, fn($a, $b) => abs($b['diff']) <=> abs($a['diff']));
         return $rows;
     }
+
+    /** Normal rate (%) for a section when the supplier has none set. Only sections with a single usual rate are listed. */
+    const DEFAULT_RATES = ['194J' => 10, '194H' => 2, '194I' => 10, '194A' => 10, '194Q' => 0.1];
+
+    /**
+     * The tax to deduct on a bill or invoice, worked out from the supplier's section and rate. Returns null when TDS does not apply.
+     *   Purchase bills: rate on the year's bills before GST for the supplier, once the yearly limit is crossed, less tax already deducted
+     *   from the supplier this year (so a bill that takes the supplier over the limit catches up on the earlier ones). 20% if there is no valid PAN.
+     *   Sales invoices (a customer deducting from us): the customer's rate on this invoice before GST, less what is already taken on it.
+     * Returns ['rate', 'amount', 'note'].
+     */
+    public static function suggest($doc, $party)
+    {
+        if (!$party || (int) $party->tds_status !== 1) { return null; }
+        [$sec, $limit] = self::limitFor($party->tds_section);
+        $rate = is_numeric($party->tds_rate) && (float) $party->tds_rate > 0 ? (float) $party->tds_rate : ($sec && isset(self::DEFAULT_RATES[$sec]) ? (float) self::DEFAULT_RATES[$sec] : 0.0);
+        if ($rate <= 0) { return null; }
+        $note = '';
+        if ($doc->kind === 'purchase' && !preg_match('/^[A-Z]{5}[0-9]{4}[A-Z]$/', strtoupper(trim((string) $party->pan))) && $rate < 20) { $rate = 20.0; $note = ' No valid PAN, so the rate is 20%.'; }
+        $m = Session::get('merchant_id');
+        $already = (float) DB::table('payment_notes')->where('doc_id', $doc->id)->whereNotIn('status', ['reversed', 'dishonoured'])->sum('tds_amount')
+            + (float) DB::table('billing_settlements')->where('doc_id', $doc->id)->where('method', 'tds')->whereNull('reversed_at')->sum('amount');
+        if ($doc->kind !== 'purchase') {
+            return ['rate' => $rate, 'amount' => max(0, round($doc->subtotal * $rate / 100 - $already, 2)), 'note' => $note];
+        }
+        $fy = TdsReturn::quarterOf($doc->doc_date)[0];
+        [$from, $to] = self::fyRange($fy);
+        $billed = (float) DB::table('billing_docs')->where('merchant_id', $m)->where('kind', 'purchase')->where('party_id', $doc->party_id)->whereIn('status', ['open', 'part', 'paid'])
+            ->whereBetween('doc_date', [$from, $doc->doc_date])->where('id', '<=', $doc->id)->sum('subtotal');
+        if ($limit && $billed <= $limit) {
+            return ['rate' => $rate, 'amount' => 0.0, 'note' => ' Bills from this supplier this year (' . number_format($billed, 2) . ') are within the ' . number_format($limit) . ' limit for ' . $sec . ', so no TDS yet.'];
+        }
+        $deducted = 0.0;
+        foreach (TdsReturn::deductions($from, $to) as $d) { if ($d['doc'] && (int) $d['doc']->party_id === (int) $doc->party_id) { $deducted += $d['tds']; } }
+        return ['rate' => $rate, 'amount' => max(0, round($billed * $rate / 100 - $deducted, 2)), 'note' => $note . ($deducted > 0 || $billed > $doc->subtotal ? ' Worked on ' . number_format($billed, 2) . ' billed this year, less ' . number_format($deducted, 2) . ' already deducted.' : '')];
+    }
 }

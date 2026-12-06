@@ -159,7 +159,7 @@ class BillingController extends Controller
             ->where('st.voucher_no', 'not like', 'PYV-%')->where('st.voucher_no', 'not like', 'RCV-%')->get(['s.*', 'st.st_date', 'st.remark', 'st.voucher_no']);
         $banks = DB::table('head')->where('account_type_id', 3)->where('status', 1)->orderBy('name')->get(['id', 'name']);
         $party = DB::table('customer')->where('id', $doc->party_id)->first();
-        $tdsSuggest = ($party && (int) $party->tds_status === 1 && is_numeric($party->tds_rate) && (float) $party->tds_rate > 0) ? ['rate' => (float) $party->tds_rate, 'amount' => round($doc->subtotal * (float) $party->tds_rate / 100, 2)] : null;
+        $tdsSuggest = \App\Support\TdsChecks::suggest($doc, $party);
         $partyIssues = \App\Support\PartyChecks::issues($party, $doc->kind);
         $headsAll = DB::table('head')->where('status', 1)->orderBy('name')->get(['id', 'name']);
         $origDoc = $doc->against_id ? DB::table('billing_docs')->where('id', $doc->against_id)->first() : null;

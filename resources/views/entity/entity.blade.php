@@ -35,6 +35,11 @@
             @error('gst')<div class="fna-err" style="font-weight:700">{{ $message }}</div>@enderror
             <small><input type="checkbox" id="check_gst"> <label for="check_gst" style="display:inline;font-weight:500">I don't have a tax number</label></small>
          </div>
+         <div class="col-md-3 mb-3">
+            <label for="tan">TAN (FOR TDS)</label>
+            <input class="form-control" type="text" name="tan" id="tan" maxlength="10" placeholder="e.g. DELA12345B" value="{{ $v('tan') }}" style="text-transform:uppercase">
+            @error('tan')<div class="fna-err">{{ $message }}</div>@enderror
+         </div>
          <div class="col-md-3 mb-3 FrequencyDiv">
             <label for="frequency">RETURN FREQUENCY</label>
             <select class="form-select" name="frequency" id="frequency">

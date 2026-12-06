@@ -34,9 +34,10 @@ class MatchController extends Controller
             if (abs($bal - $amount) < 0.005) { $score += 3; $why[] = 'same amount as the balance'; }
             // tax deducted at source: the party's own rate, on the amount before GST
             $tdsSug = 0.0;
-            if ((int) $d->p_tds === 1 && is_numeric($d->p_rate) && (float) $d->p_rate > 0) {
-                $tdsSug = round($d->subtotal * (float) $d->p_rate / 100, 2);
-                if ($tdsSug > 0 && abs(($bal - $tdsSug) - $amount) < 0.005) { $score += 3; $why[] = 'amount equals the balance less TDS at ' . ((float) $d->p_rate) . '%'; }
+            $sug = \App\Support\TdsChecks::suggest($d, DB::table('customer')->where('id', $d->party_id)->first());
+            if ($sug && $sug['amount'] > 0) {
+                $tdsSug = min($sug['amount'], $bal);
+                if (abs(($bal - $tdsSug) - $amount) < 0.005) { $score += 3; $why[] = 'amount equals the balance less TDS at ' . ($sug['rate'] + 0) . '%'; }
             }
             if (isset($notes[$d->id])) {
                 // a "payment sent / received" note only counts for a bank line that fits it: its amount, or its reference in the wording
