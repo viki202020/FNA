@@ -163,17 +163,19 @@ class PaymentReversalController extends Controller
     {
         $doc = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('id', $id)->first();
         abort_unless($doc, 404);
-        $base = url('merchant/' . ($doc->kind === 'sales' ? 'invoices' : 'bills') . '/' . $id);
+        $base = url('merchant/' . (in_array($doc->kind, ['sales', 'credit']) ? 'invoices' : 'bills') . '/' . $id);
+        $isNote = in_array($doc->kind, ['credit', 'debit']);
         $me = Session::get('id');
         if ($doc->status === 'void') { return redirect($base)->with('error_msg', 'It is already void.'); }
         if ((int) $doc->created_by !== (int) $me) { return redirect($base)->with('error_msg', 'Only the person who created this ' . ($doc->kind === 'sales' ? 'invoice' : 'bill') . ' can void it.'); }
-        if ($doc->settled > 0.004) { return redirect($base)->with('error_msg', 'It has payments against it. Reverse the payments first, then void it.'); }
+        if (!$isNote && $doc->settled > 0.004) { return redirect($base)->with('error_msg', 'It has payments against it. Reverse the payments first, then void it.'); }
         $code = $request->input('reason_code'); $text = $request->input('reason_text');
         $last = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('voided_by', $me)->orderByDesc('voided_at')->value('void_reason');
-        if ($err = ReversalReasons::error($code, $text, $doc->kind === 'sales', 'VOID', $last)) { return redirect($base)->with('error_msg', $err); }
+        if ($err = ReversalReasons::error($code, $text, in_array($doc->kind, ['sales', 'credit']), 'VOID', $last)) { return redirect($base)->with('error_msg', $err); }
         $reason = $code === 'OTHERS' ? trim($text) : ReversalReasons::voidList()[$code];
         try {
-            DB::transaction(function () use ($doc, $code, $reason, $me, $request) {
+            DB::transaction(function () use ($doc, $code, $reason, $me, $request, $isNote) {
+                if ($isNote && $doc->status === 'paid' && $doc->against_id) { $this->reduceDoc($doc->against_id, $doc->total); }
                 $vid = null;
                 if ($doc->voucher_id) {
                     $date = $request->input('void_date') ?: self::defaultDate();
@@ -197,7 +199,7 @@ class PaymentReversalController extends Controller
                     DB::table('voucher_versions')->insert(['voucher_id' => $vid, 'version' => 1, 'action' => 'created', 'changed_by' => $me, 'created_at' => now(), 'updated_at' => now()]);
                 }
                 DB::table('billing_docs')->where('id', $doc->id)->update([
-                    'status' => 'void', 'void_code' => $code, 'void_reason' => $reason, 'voided_by' => $me, 'voided_at' => now(), 'void_voucher_id' => $vid, 'updated_at' => now(),
+                    'status' => 'void', 'settled' => $isNote ? 0 : $doc->settled, 'void_code' => $code, 'void_reason' => $reason, 'voided_by' => $me, 'voided_at' => now(), 'void_voucher_id' => $vid, 'updated_at' => now(),
                 ]);
             });
         } catch (\Throwable $e) {

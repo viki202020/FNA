@@ -39,9 +39,9 @@
                   <td>{{ date('d/m/Y', strtotime($d->doc_date)) }}</td>
                   <td><a class="fw-bold" href="{{ url($L['base'].'/'.$d->id) }}">{{ $d->number ?: 'Draft #'.$d->id }}</a></td>
                   <td>{{ $d->party_name }}</td>
-                  <td style="text-align:right">{{ number_format($d->total,2) }}</td>
-                  <td style="text-align:right">{{ in_array($d->status,['draft','void']) ? number_format($d->total,2) : number_format($d->total-$d->settled,2) }}</td>
-                  <td><span class="fna-chip {{ $overdue ? 'overdue' : $chipClass[$d->status] }}">{{ $overdue ? 'Overdue' : $chipText[$d->status] }}</span></td>
+                  <td style="text-align:right">{{ in_array($d->kind,['credit','debit']) ? '-' : '' }}{{ number_format($d->total,2) }}</td>
+                  <td style="text-align:right">{{ in_array($d->kind,['credit','debit']) ? '' : (in_array($d->status,['draft','void']) ? number_format($d->total,2) : number_format($d->total-$d->settled,2)) }}</td>
+                  <td><span class="fna-chip {{ $overdue ? 'overdue' : $chipClass[$d->status] }}">{{ $overdue ? 'Overdue' : (in_array($d->kind,['credit','debit']) && $d->status==='paid' ? ($d->kind==='credit' ? 'Credit note' : 'Debit note') : $chipText[$d->status]) }}</span></td>
                   <td>{{ $d->due_date ? date('d/m/Y', strtotime($d->due_date)) : '' }}</td>
                </tr>
             @empty

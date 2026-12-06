@@ -22,9 +22,9 @@
 @if($tab==='3b')
 <div class="fna-tablebox gst" style="max-width:1000px"><table class="table">
    <thead><tr><th>Table 3.1 and 4 of GSTR-3B</th><th class="n">Taxable value</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th></tr></thead><tbody>
-   <tr><td><b>3.1(a)</b> Outward taxable supplies (rated) <div class="text-muted" style="font-size:12px">{{ $d['sales_count'] }} sales invoice(s)</div></td><td class="n">{{ $m($d['out']['taxable']) }}</td><td class="n">{{ $m($d['out']['igst']) }}</td><td class="n">{{ $m($d['out']['cgst']) }}</td><td class="n">{{ $m($d['out']['sgst']) }}</td></tr>
+   <tr><td><b>3.1(a)</b> Outward taxable supplies (rated) <div class="text-muted" style="font-size:12px">{{ $d['sales_count'] }} sales invoice(s)@if($d['credit_notes']), less {{ $d['credit_notes'] }} credit note(s)@endif</div></td><td class="n">{{ $m($d['out']['taxable']) }}</td><td class="n">{{ $m($d['out']['igst']) }}</td><td class="n">{{ $m($d['out']['cgst']) }}</td><td class="n">{{ $m($d['out']['sgst']) }}</td></tr>
    <tr><td><b>3.1(c)</b> Nil-rated / exempt outward supplies <div class="text-muted" style="font-size:12px">invoice lines with GST at 0%</div></td><td class="n">{{ $m($d['nil']) }}</td><td class="n">-</td><td class="n">-</td><td class="n">-</td></tr>
-   <tr><td><b>4(A)</b> Input tax credit from purchase bills <div class="text-muted" style="font-size:12px">{{ $d['purchase_count'] }} purchase bill(s) booked in FNA</div></td><td class="n">{{ $m($d['itc']['taxable']) }}</td><td class="n">{{ $m($d['itc']['igst']) }}</td><td class="n">{{ $m($d['itc']['cgst']) }}</td><td class="n">{{ $m($d['itc']['sgst']) }}</td></tr>
+   <tr><td><b>4(A)</b> Input tax credit from purchase bills <div class="text-muted" style="font-size:12px">{{ $d['purchase_count'] }} purchase bill(s) booked in FNA@if($d['debit_notes']), less {{ $d['debit_notes'] }} debit note(s)@endif</div></td><td class="n">{{ $m($d['itc']['taxable']) }}</td><td class="n">{{ $m($d['itc']['igst']) }}</td><td class="n">{{ $m($d['itc']['cgst']) }}</td><td class="n">{{ $m($d['itc']['sgst']) }}</td></tr>
    <tr class="tot"><td>Tax payable in cash (output tax less credit)</td><td></td>
       @foreach(['igst','cgst','sgst'] as $k)<td class="n" @if($d['net'][$k] < 0) style="color:#a05a00" @endif>{{ $d['net'][$k] >= 0 ? $m($d['net'][$k]) : '('.$m(-$d['net'][$k]).') carry forward' }}</td>@endforeach</tr>
    </tbody></table></div>
@@ -53,6 +53,11 @@
 <div class="fna-tablebox gst" style="max-width:1100px"><table class="table"><thead><tr><th>Type</th><th>Place of supply</th><th>Customer</th><th>Invoice</th><th>Date</th><th class="n">Rate</th><th class="n">Taxable</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th></tr></thead><tbody>
    @forelse($d['b2c'] as $r)@foreach($r['rates'] as $x)<tr><td>{{ $r['large'] ? 'Large' : 'Small' }}</td><td>{{ $r['pos'] }}</td><td>{{ $r['party'] }}</td><td><a href="{{ url('merchant/invoices/'.$r['doc']->id) }}">{{ $r['doc']->number }}</a></td><td>{{ date('d/m/Y', strtotime($r['doc']->doc_date)) }}</td><td class="n">{{ $x['rate'] }}%</td><td class="n">{{ $m($x['taxable']) }}</td><td class="n">{{ $m($x['igst']) }}</td><td class="n">{{ $m($x['cgst']) }}</td><td class="n">{{ $m($x['sgst']) }}</td></tr>@endforeach
    @empty<tr><td colspan="10" class="text-muted">No invoices to unregistered customers this month.</td></tr>@endforelse
+</tbody></table></div>
+<h5 style="margin-top:18px">Credit notes issued (table 9B)</h5>
+<div class="fna-tablebox gst" style="max-width:1100px"><table class="table"><thead><tr><th>GSTIN</th><th>Customer</th><th>Credit note</th><th>Date</th><th>Against invoice</th><th class="n">Taxable</th><th class="n">IGST</th><th class="n">CGST</th><th class="n">SGST</th></tr></thead><tbody>
+   @forelse($d['cdn'] as $r)<tr><td>{{ $r['gstin'] }}</td><td>{{ $r['doc']->party_name }}</td><td><a href="{{ url('merchant/invoices/'.$r['doc']->id) }}">{{ $r['doc']->number }}</a></td><td>{{ date('d/m/Y', strtotime($r['doc']->doc_date)) }}</td><td>{{ $r['orig'] }}</td><td class="n">{{ $m($r['doc']->subtotal) }}</td><td class="n">{{ $m($r['doc']->igst) }}</td><td class="n">{{ $m($r['doc']->cgst) }}</td><td class="n">{{ $m($r['doc']->sgst) }}</td></tr>
+   @empty<tr><td colspan="9" class="text-muted">No credit notes this month.</td></tr>@endforelse
 </tbody></table></div>
 <p class="text-muted" style="max-width:900px;margin-top:10px">Document summary (table 13): {{ $d['doc_count'] }} invoice(s) issued @if($d['doc_count']) from {{ $d['doc_from'] }} to {{ $d['doc_to'] }}@endif, {{ $d['cancelled'] }} cancelled. Large means an inter-state invoice above Rs 2,50,000.</p>
 @else

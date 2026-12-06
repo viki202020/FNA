@@ -16,6 +16,7 @@
 @if(session('warn_msg'))<div class="alert alert-danger">{{ session('warn_msg') }}</div>@endif
 @if(count($partyIssues))<div class="alert alert-danger" style="max-width:1000px"><strong>Details missing for {{ $doc->party_name }}:</strong>@foreach($partyIssues as $i)<div>&bull; {{ $i['text'] }}</div>@endforeach<div style="margin-top:4px">Add them under <a href="{{ url('merchant/customers') }}">Customers</a>.</div></div>@endif
 <p class="text-muted mb-2">{{ $L['party'] }}: <strong style="color:var(--fna-ink)">{{ $doc->party_name }}</strong> &middot; Date {{ date('d/m/Y', strtotime($doc->doc_date)) }} &middot; Due {{ $doc->due_date ? date('d/m/Y', strtotime($doc->due_date)) : '-' }} &middot; {{ $doc->supply==='intra' ? 'CGST + SGST' : 'IGST' }}@if($doc->reference) &middot; Their number {{ $doc->reference }}@endif</p>
+@if($origDoc)<p class="mb-2">Raised against <a class="fw-bold" href="{{ url('merchant/'.($origDoc->kind==='sales'?'invoices':'bills').'/'.$origDoc->id) }}">{{ $origDoc->number }}</a>. It reduces what is owed on that {{ $origDoc->kind==='sales'?'invoice':'bill' }} by {{ number_format($doc->total,2) }}.</p>@endif
 <div class="fna-tablebox" style="max-width:1000px">
    <table class="table">
       <thead><tr><th>Description</th>@if(!$S)<th>Account</th>@endif<th style="text-align:right">Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">GST %</th><th style="text-align:right">Amount</th></tr></thead>
@@ -44,7 +45,16 @@
 @else
    <p class="mt-3">Posted as voucher <a class="fw-bold" href="{{ url('merchant/voucher/'.$doc->number) }}">{{ $doc->number }}</a>. Settled {{ number_format($doc->settled,2) }} of {{ number_format($doc->total,2) }}.</p>
 @endif
-@if(in_array($doc->status,['open','part']))
+@if(count($noteDocs))
+   <div class="fna-section-title">{{ $S ? 'Credit notes' : 'Debit notes' }}</div>
+   <div class="fna-tablebox" style="max-width:1000px"><table class="table"><tbody>
+   @foreach($noteDocs as $n)<tr><td>{{ date('d/m/Y', strtotime($n->doc_date)) }}</td><td><a class="fw-bold" href="{{ url('merchant/'.($S?'invoices':'bills').'/'.$n->id) }}">{{ $n->number ?: 'Draft #'.$n->id }}</a></td><td style="text-align:right">{{ number_format($n->total,2) }}</td><td><span class="fna-chip {{ $n->status==='void' ? 'void' : ($n->status==='draft' ? 'draft' : 'paid') }}">{{ $n->status==='void' ? 'Void' : ($n->status==='draft' ? 'Draft' : 'Applied') }}</span></td></tr>@endforeach
+   </tbody></table></div>
+@endif
+@if(in_array($doc->status,['open','part']) && !$isNote)
+   <div class="mt-3"><a class="btn btn-outline-primary" href="{{ url('merchant/billing/'.$doc->id.'/raise-note') }}">{{ $S ? 'Raise a credit note' : 'Raise a debit note' }}</a><span class="text-muted" style="font-size:12px;margin-left:8px">For a return, a discount, or a price correction after the {{ $L['one'] }} was posted.</span></div>
+@endif
+@if(in_array($doc->status,['open','part']) && !$isNote)
    <div class="fna-section-title">{{ $S ? 'Payment received' : 'Payment sent' }}</div>
    @if($errors->any())<div class="alert alert-danger" style="max-width:1000px">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
    <form method="post" action="{{ url('merchant/billing/'.$doc->id.'/note') }}" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:1000px" id="payform">@csrf
@@ -127,9 +137,10 @@
    document.getElementById('revx').onclick=close;document.getElementById('revcancel').onclick=close;
 })();
 </script>
+@if($isNote && $doc->status==='paid')<p class="mt-3 text-muted">This note has been applied to {{ $origDoc ? $origDoc->number : 'the original' }}. Voiding it puts that amount back as owed.</p>@endif
 @if($doc->status!=='void' && (int)$doc->created_by===(int)$me)
    <div class="mt-3"><a href="#" id="voidopen" class="btn btn-outline-primary">Void this {{ $L['one'] }}</a>
-   @if($doc->settled>0.004)<span class="text-muted" style="font-size:12px;margin-left:8px">Reverse its payments first.</span>@endif</div>
+   @if($doc->settled>0.004 && !$isNote)<span class="text-muted" style="font-size:12px;margin-left:8px">Reverse its payments first.</span>@endif</div>
 @endif
 @if($doc->status==='void')
    <p class="mt-3"><span class="fna-chip void">Void</span> {{ $doc->void_reason }} <span class="text-muted">&middot; {{ date('d/m/Y', strtotime($doc->voided_at)) }}</span></p>

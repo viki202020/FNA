@@ -15,7 +15,28 @@ class BillingController extends Controller
 {
     private function kind(Request $r)
     {
+        if (in_array($r->input('kind'), ['credit', 'debit'], true)) { return $r->input('kind'); }
         return in_array($r->segment(2), ['bills','manage-bill']) || $r->input('kind') === 'purchase' ? 'purchase' : 'sales';
+    }
+
+    /** The invoice or bill a note is raised against: same company, posted, not void. */
+    private function original($id, $noteKind)
+    {
+        return DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('id', $id)
+            ->where('kind', $noteKind === 'credit' ? 'sales' : 'purchase')->whereIn('status', ['open', 'part'])->first();
+    }
+
+    private function base($kind) { return 'merchant/' . (in_array($kind, ['sales', 'credit']) ? 'invoices' : 'bills'); }
+
+    /** Opens the normal invoice or bill form, filled from the original, to raise a credit or debit note. */
+    public function raiseNote(Request $request, $id)
+    {
+        $o = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('id', $id)->first();
+        abort_unless($o && in_array($o->kind, ['sales', 'purchase']), 404);
+        $noteKind = $o->kind === 'sales' ? 'credit' : 'debit';
+        if (!$this->original($id, $noteKind)) { return redirect($this->base($o->kind) . '/' . $id)->with('error_msg', 'A note can be raised only against a posted ' . ($o->kind === 'sales' ? 'invoice' : 'bill') . ' that is not void.'); }
+        $request->merge(['kind' => $noteKind]);
+        return $this->create($request, $o);
     }
 
     private function merchant() { return Session::get('merchant_id'); }
@@ -23,9 +44,10 @@ class BillingController extends Controller
     public function index(Request $request)
     {
         $kind = $this->kind($request);
+        $kinds = $kind === 'sales' ? ['sales', 'credit'] : ['purchase', 'debit'];   // notes are listed with the invoices or bills
         $filter = $request->input('show', 'all');
-        $q = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('kind', $kind);
-        $years = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('kind', $kind)->whereNotNull('fyear')->distinct()->pluck('fyear')->all();
+        $q = DB::table('billing_docs')->where('merchant_id', $this->merchant())->whereIn('kind', $kinds);
+        $years = DB::table('billing_docs')->where('merchant_id', $this->merchant())->whereIn('kind', $kinds)->whereNotNull('fyear')->distinct()->pluck('fyear')->all();
         $year = $request->input('year', FinancialYears::current());
         $yearOptions = FinancialYears::options($years, $year, (bool) $request->input('closed'));
         if ($year !== 'all') { $q->where(function ($w) use ($year) { $w->where('fyear', $year)->orWhereNull('fyear'); }); }
@@ -42,17 +64,18 @@ class BillingController extends Controller
         ]);
     }
 
-    public function create(Request $request)
+    public function create(Request $request, $against = null)
     {
         $kind = $this->kind($request);
         $parties = Customer::where('merchant', $this->merchant())->where('status', 1)
-            ->where('type', $kind === 'sales' ? 1 : 4)->orderBy('first_name')->get();
+            ->where('type', in_array($kind, ['sales', 'credit']) ? 1 : 4)->orderBy('first_name')->get();
         $heads = DB::table('head')->where('status', 1)->orderBy('name')->get(['id', 'name']);
         $departments = DB::table('departments')->where('merchant_id', $this->merchant())->where('active', 1)->orderBy('name')->get(['id', 'name']);
         $products = DB::table('products')->where('merchant_id', $this->merchant())->where('status', 1)->orderBy('name')->get();
         $entity = FinancialYears::entity();
         $issues = []; foreach ($parties as $pp) { $issues[$pp->id] = \App\Support\PartyChecks::issues($pp, $kind); }
-        return view('billing.form', ['departments' => $departments, 'issues' => $issues, 'kind' => $kind, 'parties' => $parties, 'heads' => $heads, 'products' => $products, 'entity' => $entity]);
+        $aLines = $against ? DB::table('billing_doc_lines')->where('doc_id', $against->id)->get() : collect();
+        return view('billing.form', ['against' => $against, 'aLines' => $aLines, 'departments' => $departments, 'issues' => $issues, 'kind' => $kind, 'parties' => $parties, 'heads' => $heads, 'products' => $products, 'entity' => $entity]);
     }
 
     public function store(Request $request)
@@ -62,10 +85,16 @@ class BillingController extends Controller
             'doc_date' => 'required|date', 'party_id' => 'required|integer',
             'description' => 'required|array|min:1',
         ]);
+        $orig = null;
+        if (in_array($kind, ['credit', 'debit'])) {
+            $orig = $this->original((int) $request->input('against_id'), $kind);
+            if (!$orig) { return redirect('merchant/' . ($kind === 'credit' ? 'manage-invoice' : 'manage-bill'))->with('error_msg', 'The original document was not found, or is not posted.'); }
+            $request->merge(['party_id' => $orig->party_id]);
+        }
         $party = Customer::where('merchant', $this->merchant())->find($request->input('party_id'));
         if (!$party) { return back()->withInput()->withErrors(['party_id' => 'Choose a party from the list.']); }
         $entity = FinancialYears::entity();
-        $supply = BillingPosting::supplyType($entity ? $entity->state : '', $party->billing_state);
+        $supply = $orig ? $orig->supply : BillingPosting::supplyType($entity ? $entity->state : '', $party->billing_state);
         $lines = [];
         foreach ($request->input('description') as $i => $desc) {
             $qty = (float) ($request->input('qty')[$i] ?? 0); $rate = (float) ($request->input('rate')[$i] ?? 0);
@@ -77,18 +106,23 @@ class BillingController extends Controller
             ];
         }
         if (!$lines) { return back()->withInput()->withErrors(['description' => 'Add at least one line with an amount.']); }
-        if ($kind === 'purchase') {
+        if (in_array($kind, ['purchase', 'debit'])) {
             foreach ($lines as $l) { if (empty($l['head_id'])) { return back()->withInput()->withErrors(['description' => 'Choose an expense account for every bill line.']); } }
         }
         $t = BillingPosting::totals($lines, $supply);
+        if ($orig) {
+            $left = round($orig->total - $orig->settled, 2);
+            if ($t['total'] > $left + 0.004) { return back()->withInput()->withErrors(['description' => 'The note total ' . number_format($t['total'], 2) . ' is more than the ' . number_format($left, 2) . ' still owed on ' . $orig->number . '.']); }
+        }
         $name = $party->display_name ?: trim($party->first_name . ' ' . $party->last_name);
-        $id = DB::transaction(function () use ($request, $kind, $party, $name, $supply, $t, $lines) {
+        $id = DB::transaction(function () use ($request, $kind, $party, $name, $supply, $t, $lines, $orig) {
             $id = DB::table('billing_docs')->insertGetId([
                 'merchant_id' => $this->merchant(), 'kind' => $kind, 'doc_date' => $request->input('doc_date'),
                 'due_date' => $request->input('due_date') ?: $request->input('doc_date'),
                 'party_id' => $party->id, 'party_name' => $name, 'supply' => $supply, 'status' => 'draft',
                 'reference' => $request->input('reference'), 'notes' => $request->input('notes'),
                 'created_by' => Session::get('id'), 'created_at' => now(), 'updated_at' => now(),
+                'against_id' => $orig ? $orig->id : null,
             ] + $t);
             foreach ($lines as $l) {
                 DB::table('billing_doc_lines')->insert([
@@ -104,12 +138,12 @@ class BillingController extends Controller
         if ($request->input('action') === 'post') {
             try {
                 $no = BillingPosting::post($id);
-                return redirect('merchant/' . ($kind === 'sales' ? 'invoices' : 'bills') . '/' . $id)->with('success_msg', 'Posted as ' . $no . '.');
+                return redirect($this->base($kind) . '/' . $id)->with('success_msg', 'Posted as ' . $no . '.');
             } catch (\Throwable $e) {
-                return redirect('merchant/' . ($kind === 'sales' ? 'invoices' : 'bills') . '/' . $id)->with('error_msg', 'Saved as a draft. Not posted: ' . $e->getMessage());
+                return redirect($this->base($kind) . '/' . $id)->with('error_msg', 'Saved as a draft. Not posted: ' . $e->getMessage());
             }
         }
-        return redirect('merchant/' . ($kind === 'sales' ? 'invoices' : 'bills') . '/' . $id)->with('success_msg', 'Saved as a draft.');
+        return redirect($this->base($kind) . '/' . $id)->with('success_msg', 'Saved as a draft.');
     }
 
     public function show(Request $request, $id)
@@ -128,7 +162,9 @@ class BillingController extends Controller
         $tdsSuggest = ($party && (int) $party->tds_status === 1 && is_numeric($party->tds_rate) && (float) $party->tds_rate > 0) ? ['rate' => (float) $party->tds_rate, 'amount' => round($doc->subtotal * (float) $party->tds_rate / 100, 2)] : null;
         $partyIssues = \App\Support\PartyChecks::issues($party, $doc->kind);
         $headsAll = DB::table('head')->where('status', 1)->orderBy('name')->get(['id', 'name']);
-        return view('billing.show', ['headsAll' => $headsAll, 'partyIssues' => $partyIssues, 'tdsSuggest' => $tdsSuggest, 'notes' => $notes, 'lineSettlements' => $lineSettlements, 'me' => Session::get('id'), 'banks' => $banks, 'doc' => $doc, 'lines' => $lines, 'settlements' => $settlements, 'heads' => $heads]);
+        $origDoc = $doc->against_id ? DB::table('billing_docs')->where('id', $doc->against_id)->first() : null;
+        $noteDocs = in_array($doc->kind, ['sales', 'purchase']) ? DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('against_id', $id)->orderBy('id')->get() : collect();
+        return view('billing.show', ['origDoc' => $origDoc, 'noteDocs' => $noteDocs, 'headsAll' => $headsAll, 'partyIssues' => $partyIssues, 'tdsSuggest' => $tdsSuggest, 'notes' => $notes, 'lineSettlements' => $lineSettlements, 'me' => Session::get('id'), 'banks' => $banks, 'doc' => $doc, 'lines' => $lines, 'settlements' => $settlements, 'heads' => $heads]);
     }
 
     /** Sets the expense account on each line of a draft purchase bill (for example one created from GSTR-2B). */
@@ -148,7 +184,7 @@ class BillingController extends Controller
     {
         $doc = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('id', $id)->first();
         abort_unless($doc, 404);
-        $base = 'merchant/' . ($doc->kind === 'sales' ? 'invoices' : 'bills') . '/' . $id;
+        $base = $this->base($doc->kind) . '/' . $id;
         try {
             $no = BillingPosting::post($id);
             return redirect($base)->with('success_msg', 'Posted as ' . $no . '.');

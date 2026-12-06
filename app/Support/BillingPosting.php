@@ -16,7 +16,7 @@ class BillingPosting
     /** Numbers like SIV-2425-001; the counter starts again each financial year. */
     public static function nextNumber($kind, $fyear, $merchant)
     {
-        $prefix = $kind === 'sales' ? 'SIV' : 'PBV';
+        $prefix = ['sales' => 'SIV', 'purchase' => 'PBV', 'credit' => 'SCN', 'debit' => 'PDN'][$kind] ?? 'SIV';
         [$a, $b] = array_pad(explode('-', (string) $fyear), 2, '');
         $stem = $prefix . '-' . substr($a, -2) . substr($b, -2) . '-';
         $max = DB::table('billing_docs')->where('merchant_id', $merchant)->where('kind', $kind)
@@ -75,13 +75,16 @@ class BillingPosting
             if ($lines->isEmpty()) {
                 throw new \RuntimeException('Add at least one line.');
             }
-            $sales = $doc->kind === 'sales';
+            $sales = in_array($doc->kind, ['sales', 'credit']);
+            $note = in_array($doc->kind, ['credit', 'debit']);
+            $series = ['sales' => 'SIV', 'purchase' => 'PBV', 'credit' => 'SCN', 'debit' => 'PDN'][$doc->kind];
+            $label = ['sales' => 'Sales invoice ', 'purchase' => 'Purchase bill ', 'credit' => 'Credit note ', 'debit' => 'Debit note '][$doc->kind];
             if (!$sales && $lines->contains(fn($l) => empty($l->head_id))) { throw new \RuntimeException('Choose an expense account for every line before posting.'); }
             $number = self::nextNumber($doc->kind, $fyear, $doc->merchant_id);
             $voucherId = DB::table('vouchers')->insertGetId([
-                'merchant_id' => $doc->merchant_id, 'voucher_no' => $number, 'series' => $sales ? 'SIV' : 'PBV',
+                'merchant_id' => $doc->merchant_id, 'voucher_no' => $number, 'series' => $series,
                 'fyear' => $fyear, 'voucher_date' => $doc->doc_date, 'status' => 'posted', 'version' => 1,
-                'narration' => ($sales ? 'Sales invoice ' : 'Purchase bill ') . $number . ' ' . $doc->party_name,
+                'narration' => $label . $number . ' ' . $doc->party_name,
                 'reference' => $doc->reference, 'created_by' => Session::get('id'), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $out = [];
@@ -105,6 +108,9 @@ class BillingPosting
                 $add(BillingSettings::get('igst_in'), $doc->igst, 0);
                 $add(BillingSettings::get('payable_head'), 0, $doc->total);
             }
+            if ($note) {   // a note is the original entry the other way round
+                $out = array_map(fn($o) => ['head' => $o['head'], 'dr' => $o['cr'], 'cr' => $o['dr'], 'dept' => $o['dept']], $out);
+            }
             $dr = array_sum(array_map(fn($o) => round($o['dr'], 2), $out));
             $cr = array_sum(array_map(fn($o) => round($o['cr'], 2), $out));
             if (abs($dr - $cr) > 0.004) {
@@ -115,7 +121,7 @@ class BillingPosting
                     'voucher_no' => $number, 'voucher_id' => $voucherId,
                     'debit' => $o['dr'] > 0 ? number_format($o['dr'], 2, '.', '') : '-',
                     'credit' => $o['cr'] > 0 ? number_format($o['cr'], 2, '.', '') : '-',
-                    'remark' => ($sales ? 'Invoice ' : 'Bill ') . $number . ' ' . $doc->party_name,
+                    'remark' => trim($label) . ' ' . $number . ' ' . $doc->party_name,
                     'head_id' => $o['head'], 'st_date' => $doc->doc_date, 'fyear' => $fyear,
                     'department_id' => $o['dept'] ?? null, 'status' => 1, 'opening' => 0, 'merchant_id' => $doc->merchant_id,
                     'created_at' => date('Y-m-d H:i:s'), 'created_by' => Session::get('id') ?: 0,
@@ -125,8 +131,19 @@ class BillingPosting
                 'voucher_id' => $voucherId, 'version' => 1, 'action' => 'created',
                 'changed_by' => Session::get('id'), 'created_at' => now(), 'updated_at' => now(),
             ]);
+            $status = 'open'; $settled = 0;
+            if ($note) {
+                // the note settles the original: it cannot be more than what is still owed on it
+                $orig = DB::table('billing_docs')->where('id', $doc->against_id)->where('merchant_id', $doc->merchant_id)->lockForUpdate()->first();
+                if (!$orig || !in_array($orig->status, ['open', 'part'])) { throw new \RuntimeException('The original ' . ($doc->kind === 'credit' ? 'invoice' : 'bill') . ' must be posted and not void.'); }
+                $left = round($orig->total - $orig->settled, 2);
+                if ($doc->total > $left + 0.004) { throw new \RuntimeException('The note (' . number_format($doc->total, 2) . ') is more than the ' . number_format($left, 2) . ' still owed on ' . $orig->number . '. Reverse a payment first, or reduce the note.'); }
+                $newSettled = round($orig->settled + $doc->total, 2);
+                DB::table('billing_docs')->where('id', $orig->id)->update(['settled' => $newSettled, 'status' => $newSettled >= $orig->total - 0.004 ? 'paid' : 'part', 'updated_at' => now()]);
+                $status = 'paid'; $settled = $doc->total;
+            }
             DB::table('billing_docs')->where('id', $doc->id)->update([
-                'number' => $number, 'fyear' => $fyear, 'status' => 'open', 'voucher_id' => $voucherId, 'updated_at' => now(),
+                'number' => $number, 'fyear' => $fyear, 'status' => $status, 'settled' => $settled, 'voucher_id' => $voucherId, 'updated_at' => now(),
             ]);
             return $number;
         });

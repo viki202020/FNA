@@ -10,7 +10,7 @@ class PartyChecks
     {
         if (!$party) { return []; }
         $out = [];
-        $isSale = $kind === 'sales';
+        $isSale = in_array($kind, ['sales', 'credit']);
         if (trim((string) $party->gst) === '') {
             $out[] = ['level' => 'warn', 'text' => $isSale ? 'No GSTIN: this will be treated as a sale to an unregistered customer.' : 'No GSTIN: input tax credit will not be available on this bill.'];
         }
