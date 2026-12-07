@@ -23,12 +23,12 @@ class CompanySwitchController extends Controller
     public function add(Request $request)
     {
         abort_unless(Session::get('role', 'admin') === 'admin', 403);
-        $request->validate(['name' => 'required|max:120']);
+        $request->validate(['company_name' => 'required|max:120']);
         if (count(Companies::ids()) >= Companies::MAX) { return back()->withErrors(['One login can work on at most ' . Companies::MAX . ' companies.']); }
         $id = DB::transaction(function () use ($request) {
             // the company's own record: it cannot be logged into (no real email, a random password nobody knows)
             $cid = DB::table('merchant')->insertGetId([
-                'name' => $request->input('name'), 'email' => 'company-' . Str::random(12) . '@fna.invalid', 'mobile' => '0', 'password' => Hash::make(Str::random(40)),
+                'name' => $request->input('company_name'), 'email' => 'company-' . Str::random(12) . '@fna.invalid', 'mobile' => '0', 'password' => Hash::make(Str::random(40)),
                 'status' => 1, 'created_by' => Session::get('id'), 'created_at' => now()->format('d-m-Y H:i:s'), 'updated_by' => Session::get('id'), 'updated_at' => now()->format('d-m-Y H:i:s'),
                 'role' => 'admin', 'company_id' => null,
             ]);

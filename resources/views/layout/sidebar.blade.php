@@ -13,6 +13,7 @@
       ['Profit and loss', '/merchant/profit-loss', ['merchant/profit-loss*']],
       ['Schedule III', '/merchant/financial-statements', ['merchant/financial-statements*']],
       ['Budgets', '/merchant/budgets', ['merchant/budgets*']],
+      ['Fixed assets', '/merchant/fixed-assets', ['merchant/fixed-assets*']],
       ['TDS return', '/merchant/tds', ['merchant/tds*']],
       ['Data analytics', '/merchant/data-analytics', ['merchant/data-analytics*']],
       ['head', 'Upload'],
@@ -56,7 +57,7 @@
       </form>
       @if($fnaAdmin && count($fnaCos) < \App\Support\Companies::MAX)
          <details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px">+ Add a company</summary>
-            <form method="post" action="{{ URL('merchant/add-company') }}" style="margin:4px 0 0">@csrf<input class="form-control form-control-sm mb-1" name="name" placeholder="Company name" required maxlength="120"><button class="btn btn-sm btn-primary">Add</button></form>
+            <form method="post" action="{{ URL('merchant/add-company') }}" style="margin:4px 0 0">@csrf<input class="form-control form-control-sm mb-1" name="company_name" placeholder="Company name" required maxlength="120"><button class="btn btn-sm btn-primary">Add</button></form>
          </details>
       @endif
    </div>

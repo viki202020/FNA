@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\MerchantController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\FixedAssetController;
 use App\Http\Controllers\CompanySwitchController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\SettingsController;
@@ -126,6 +127,10 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/reopen-year/close-again', [AccountController::class,'closeAgain'])->middleware('admin');
    Route::get('/merchant/tds', [TdsController::class,'index']);
    Route::post('/merchant/tds/challan', [TdsController::class,'save']);
+   Route::get('/merchant/fixed-assets', [FixedAssetController::class,'index']);
+   Route::post('/merchant/fixed-assets', [FixedAssetController::class,'store']);
+   Route::post('/merchant/fixed-assets/post', [FixedAssetController::class,'post']);
+   Route::post('/merchant/fixed-assets/{id}/dispose', [FixedAssetController::class,'dispose'])->whereNumber('id');
    Route::post('/merchant/switch-company', [CompanySwitchController::class,'switch']);
    Route::post('/merchant/add-company', [CompanySwitchController::class,'add']);
    Route::post('/merchant/party/{id}/tds', [TdsController::class,'party'])->whereNumber('id');
