@@ -17,7 +17,7 @@
    <a href="{{ url('merchant/vouchers') }}" style="font-weight:700;text-decoration:none">&lsaquo; Back to vouchers</a>
 </div>
 @if($errors->any())<div class="alert alert-danger">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
-<form method="post" action="{{ url($isEdit ? 'merchant/journal/'.$voucher->id.'/save' : 'merchant/journal/save') }}" id="jform">@csrf
+<form method="post" action="{{ url($isEdit ? 'merchant/journal/'.$voucher->id.'/save' : 'merchant/journal/save') }}" id="jform" data-kb>@csrf
    <div class="row">
       <div class="col-md-2 mb-3"><label>DATE *</label><input type="date" class="form-control" name="voucher_date" required value="{{ old('voucher_date', $voucher->voucher_date ?? $defaultDate) }}"></div>
       <div class="col-md-2 mb-3"><label>VOUCHER NO *</label><input class="form-control" value="{{ $next }}" disabled><small class="text-muted">auto</small></div>

@@ -79,7 +79,7 @@
 @if(in_array($doc->status,['open','part']) && !$isNote)
    <div class="fna-section-title">{{ $S ? 'Payment received' : 'Payment sent' }}</div>
    @if($errors->any())<div class="alert alert-danger" style="max-width:1000px">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
-   <form method="post" action="{{ url('merchant/billing/'.$doc->id.'/note') }}" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:1000px" id="payform">@csrf
+   <form method="post" action="{{ url('merchant/billing/'.$doc->id.'/note') }}" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:1000px" id="payform" data-kb>@csrf
       <div><label>MODE</label><select class="form-select" name="mode" id="pmode">@foreach(['Cheque','NEFT','RTGS','IMPS','UPI','Cash','Other'] as $m)<option>{{ $m }}</option>@endforeach</select></div>
       <div><label>{{ $S ? 'DATE RECEIVED' : 'DATE PAID' }} (CHEQUE DATE)</label><input type="date" class="form-control" name="pay_date" required value="{{ date('Y-m-d') }}"></div>
       <div><label>AMOUNT {{ $S ? 'RECEIVED' : 'PAID' }}</label><input class="form-control" name="amount" required value="{{ number_format($doc->total-$doc->settled,2,'.','') }}"></div>

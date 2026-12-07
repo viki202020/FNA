@@ -129,6 +129,8 @@
       
       <!-- Volt JS -->
       <script src="{{ URL::asset('public/assets/js/volt.js')}}"></script> 
+      <meta name="fna-base" content="{{ url('/') }}">
+      <script src="{{ URL::asset('public/assets/js/fna-keys.js')}}"></script>
       @stack('script-js')
   </body>
 </html>

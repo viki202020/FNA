@@ -10,7 +10,7 @@
 @if($isNote)<p class="text-muted mb-2">{{ $against->party_name }}. Still owed on {{ $against->number }}: <strong>{{ number_format($against->total-$against->settled,2) }}</strong>. The note cannot be more than that. Change the lines to what is being {{ $kind==='credit' ? 'credited' : 'debited' }}: a lower quantity or rate for a part note, or leave them as they are for the whole amount.</p>@endif
 <p class="text-muted mb-2">Saved as a draft first. It reaches the books only when you post it. @if($entity) Company state: <strong>{{ $entity->state }}</strong>: same state as the {{ strtolower($L['party']) }} gives CGST + SGST, a different state gives IGST. @endif</p>
 @if($errors->any())<div class="alert alert-danger">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
-<form method="post" action="{{ url('merchant/billing/save') }}" style="max-width:1000px">
+<form method="post" action="{{ url('merchant/billing/save') }}" style="max-width:1000px" data-kb>
    @csrf
    <input type="hidden" name="kind" value="{{ $kind }}">
    @if($isNote)<input type="hidden" name="against_id" value="{{ $against->id }}">@endif
