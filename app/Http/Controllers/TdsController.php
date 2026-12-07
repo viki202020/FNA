@@ -35,6 +35,7 @@ class TdsController extends Controller
             [$from, $to] = TdsReturn::quarterRange($cur['fy'], $cur['q']);
             $ded = TdsReturn::deductions($from, $to);
             $data += ['ded' => $ded, 'monthly' => TdsReturn::monthly($cur['fy'], $cur['q'], $ded), 'challans' => $this->challans($cur), 'due' => TdsReturn::filingDue($cur['fy'], $cur['q']), 'form' => TdsReturn::formName($cur['fy'])];
+            if ($cur['fy'] >= 2026) { $data['file'] = \App\Support\TdsFile::build($cur['fy'], $cur['q']); $data['rd'] = \App\Support\TdsFile::details(); }
         }
         return view('tds.index', $data);
     }
@@ -45,6 +46,29 @@ class TdsController extends Controller
         $months = [date('Y-m', strtotime($from)), date('Y-m', strtotime($from . ' +1 month')), date('Y-m', strtotime($from . ' +2 months'))];
         return DB::table('tds_challans as c')->join('statement as s', 's.id', '=', 'c.statement_id')->where('c.merchant_id', Session::get('merchant_id'))->whereIn('c.for_month', $months)
             ->orderBy('c.for_month')->orderBy('s.st_date')->get(['c.*', 's.st_date', 's.debit']);
+    }
+
+    public function returnDetails(Request $request)
+    {
+        $v = $request->validate(['resp_name' => 'required|max:75', 'resp_designation' => 'required|max:20', 'resp_pan' => ['required', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'], 'resp_address' => 'required|max:120',
+            'resp_state' => 'required|max:40', 'resp_pin' => ['required', 'regex:/^\d{6}$/'], 'resp_email' => 'required|email|max:75', 'resp_phone' => ['required', 'regex:/^\d{10}$/'],
+            'deductor_type' => 'required|in:K,A,C,D,E,G,H,I,J,L,M,N,P,Q,S,T,U', 'filed_earlier' => 'required|in:Y,N', 'prev_token' => 'nullable|max:15'], ['resp_pan.regex' => 'PAN looks like ABCDE1234F.', 'resp_pin.regex' => 'Pincode is 6 digits.', 'resp_phone.regex' => 'Phone is 10 digits.']);
+        if (!\App\Support\TdsFile::stateCode($v['resp_state'])) { return back()->withErrors(['State name not recognised: ' . $v['resp_state']])->withInput(); }
+        $v['resp_pan'] = strtoupper($v['resp_pan']); $m = Session::get('merchant_id');
+        $ex = DB::table('tds_return_details')->where('merchant_id', $m)->exists();
+        if ($ex) { DB::table('tds_return_details')->where('merchant_id', $m)->update($v + ['updated_at' => now()]); }
+        else { DB::table('tds_return_details')->insert($v + ['merchant_id' => $m, 'created_at' => now(), 'updated_at' => now()]); }
+        return back()->with('success_msg', 'Return details saved.');
+    }
+
+    public function returnFile(Request $request)
+    {
+        [$cur] = $this->quarter($request);
+        if (!$cur) { return back()->withErrors(['No quarter found.']); }
+        $r = \App\Support\TdsFile::build($cur['fy'], $cur['q'], true);
+        if (!$r['text']) { return back()->withErrors($r['issues']); }
+        $e = \App\Support\FinancialYears::entity();
+        return response($r['text'], 200, ['Content-Type' => 'text/plain', 'Content-Disposition' => 'attachment; filename="' . strtoupper($e->tan) . '_Form140_' . $cur['fy'] . '_Q' . $cur['q'] . '.txt"']);
     }
 
     public function save(Request $request)

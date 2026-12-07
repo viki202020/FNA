@@ -66,6 +66,30 @@
 <form method="get" style="margin:0 0 8px"><input type="hidden" name="tab" value="return"><label style="display:inline-flex;gap:6px;align-items:center">Quarter
    <select name="q" class="form-select" style="width:auto;font-weight:700;color:var(--fna-green)" onchange="this.form.submit()">@foreach($quarters as $x)<option value="{{ $x['key'] }}" @if($x['key']===$cur['key']) selected @endif>{{ $x['label'] }}</option>@endforeach</select></label></form>
 <p class="text-muted" style="max-width:950px"><b>{{ $form }}</b> (TDS on payments to residents other than salary). Due by {{ date('d/m/Y', strtotime($due)) }}. These are working papers: download the two tables and enter or import them in the return preparation utility, then file from your TDS login. @if($cur['fy']>=2026)From 1 April 2026 the Income-tax Act, 2025 applies, so the return uses its section and payment codes, not the old 194 numbers. Please check the codes against the department's current list.@endif</p>
+@if($cur['fy']>=2026)
+<h5>Return file for the department</h5>
+<div style="max-width:950px">
+@if($file['issues'])<div class="alert alert-warning"><b>Not ready to download yet:</b><ul style="margin:6px 0 0 18px">@foreach($file['issues'] as $i)<li>{{ $i }}</li>@endforeach</ul></div>
+@else<p><a class="btn btn-primary" href="{{ url('merchant/tds/return-file?q='.$cur['key']) }}">Download {{ $form }} return file ({{ $file['summary']['deductees'] }} deductees, {{ $file['summary']['challans'] }} challans)</a></p>@endif
+@foreach($file['notes'] as $n)<div class="text-muted" style="font-size:12px">{{ $n }}</div>@endforeach
+<p class="text-muted" style="font-size:12px">Built to the department's Form 140 file format (NS1). Nothing is filed: check the file with the department's File Validation Utility, import the challan .csi file there, then upload from your TDS login. If it reports errors, tell me the message.</p>
+<details @if($file['issues'] && !empty($rd)===false) open @endif><summary><b>Return details</b> (person responsible, earlier filing)</summary>
+<form method="post" action="{{ url('merchant/tds/return-details') }}" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px">@csrf
+@php $f = fn($k,$d='') => old($k, $rd->$k ?? $d); @endphp
+<label>Name<input class="form-control" name="resp_name" value="{{ $f('resp_name') }}" maxlength="75" required></label>
+<label>Designation<input class="form-control" name="resp_designation" value="{{ $f('resp_designation','Director') }}" maxlength="20" required></label>
+<label>PAN<input class="form-control" name="resp_pan" value="{{ $f('resp_pan') }}" maxlength="10" required></label>
+<label>Address<input class="form-control" name="resp_address" value="{{ $f('resp_address') }}" maxlength="120" required></label>
+<label>State<input class="form-control" name="resp_state" value="{{ $f('resp_state','Haryana') }}" required></label>
+<label>Pincode<input class="form-control" name="resp_pin" value="{{ $f('resp_pin') }}" maxlength="6" required></label>
+<label>Email<input class="form-control" name="resp_email" value="{{ $f('resp_email') }}" required></label>
+<label>Phone (10 digits)<input class="form-control" name="resp_phone" value="{{ $f('resp_phone') }}" maxlength="10" required></label>
+<label>Deductor type<select class="form-select" name="deductor_type">@foreach(['K'=>'K - Company','A'=>'A - State govt','C'=>'C - Central govt','P'=>'P - Individual/HUF','Q'=>'Q - AOP/BOI','L'=>'L - Local authority','N'=>'N - Firm','T'=>'T - Trust'] as $k=>$l)<option value="{{ $k }}" @if($f('deductor_type','K')===$k) selected @endif>{{ $l }}</option>@endforeach</select></label>
+<label>Regular statement filed earlier?<select class="form-select" name="filed_earlier"><option value="N" @if($f('filed_earlier','N')==='N') selected @endif>No (first one)</option><option value="Y" @if($f('filed_earlier')==='Y') selected @endif>Yes</option></select></label>
+<label>Previous token number<input class="form-control" name="prev_token" value="{{ $f('prev_token') }}" maxlength="15"></label>
+<div style="align-self:end"><button class="btn btn-outline-primary">Save details</button></div>
+</form></details></div>
+@endif
 <h5>1. Deducted and deposited, by month</h5>
 <div class="fna-tablebox tdsx" style="max-width:900px"><table class="table"><thead><tr><th>Month</th><th>Deposit due</th><th class="n">Deducted</th><th class="n">Deposited (challans)</th><th class="n">Difference</th></tr></thead><tbody>
    @foreach($monthly as $x)<tr><td>{{ $x['label'] }}</td><td>{{ date('d/m/Y', strtotime($x['due'])) }}</td><td class="n">{{ $m($x['deducted']) }}</td><td class="n">{{ $m($x['deposited']) }}</td><td class="n" @if(abs($x['diff'])>0.5) style="color:#a05a00;font-weight:700" @endif>{{ $m($x['diff']) }}</td></tr>@endforeach

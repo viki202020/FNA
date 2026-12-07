@@ -135,6 +135,8 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/add-company', [CompanySwitchController::class,'add']);
    Route::post('/merchant/party/{id}/tds', [TdsController::class,'party'])->whereNumber('id');
    Route::post('/merchant/tds/reconcile', [TdsController::class,'reconcile']);
+   Route::post('/merchant/tds/return-details', [TdsController::class,'returnDetails']);
+   Route::get('/merchant/tds/return-file', [TdsController::class,'returnFile']);
    Route::get('/merchant/tds/certificate', [TdsController::class,'certificate']);
    Route::get('/merchant/tds/{part}.csv', [TdsController::class,'csv']);
    Route::get('/merchant/budgets', [BudgetController::class,'index']);
