@@ -47,6 +47,19 @@
 @endphp
 <nav id="sidebarMenu" class="sidebar fna-sidebar d-lg-block collapse">
    <div class="fna-brand">FNA<small>Mobilpay</small></div>
+   @php $fnaCos = \App\Support\Companies::listing(); $fnaCur = (int) session('merchant_id'); @endphp
+   <div style="padding:6px 12px 8px">
+      <form method="post" action="{{ URL('merchant/switch-company') }}" style="margin:0">@csrf
+         <select name="company_id" class="form-select form-select-sm" onchange="this.form.submit()" title="Company" @if(count($fnaCos)<2) disabled @endif>
+            @foreach($fnaCos as $cid=>$cname)<option value="{{ $cid }}" @if($cid===$fnaCur) selected @endif>{{ $cname }}</option>@endforeach
+         </select>
+      </form>
+      @if($fnaAdmin && count($fnaCos) < \App\Support\Companies::MAX)
+         <details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px">+ Add a company</summary>
+            <form method="post" action="{{ URL('merchant/add-company') }}" style="margin:4px 0 0">@csrf<input class="form-control form-control-sm mb-1" name="name" placeholder="Company name" required maxlength="120"><button class="btn btn-sm btn-primary">Add</button></form>
+         </details>
+      @endif
+   </div>
    @foreach($fnaMenu as $item)
       @if(($item[3] ?? '')==='admin' && !$fnaAdmin) @continue @endif
       @if($item[0]=='head')

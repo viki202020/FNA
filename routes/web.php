@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\MerchantController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\CompanySwitchController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\DepartmentController;
@@ -125,6 +126,8 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/reopen-year/close-again', [AccountController::class,'closeAgain'])->middleware('admin');
    Route::get('/merchant/tds', [TdsController::class,'index']);
    Route::post('/merchant/tds/challan', [TdsController::class,'save']);
+   Route::post('/merchant/switch-company', [CompanySwitchController::class,'switch']);
+   Route::post('/merchant/add-company', [CompanySwitchController::class,'add']);
    Route::post('/merchant/party/{id}/tds', [TdsController::class,'party'])->whereNumber('id');
    Route::post('/merchant/tds/reconcile', [TdsController::class,'reconcile']);
    Route::get('/merchant/tds/certificate', [TdsController::class,'certificate']);
