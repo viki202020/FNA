@@ -19,7 +19,7 @@
 <h1 class="mb-1">Company</h1>
 <p class="text-muted mb-2" style="max-width:900px">@if($c) Your company details, used on invoices and for GST. @else Set up your company. This is used to keep you GST compliant and to send invoices. @endif</p>
 <div class="fna-co" style="max-width:900px">
-   <form action="{{ url('merchant/add-entity') }}" method="post">
+   <form action="{{ url('merchant/add-entity') }}" method="post" enctype="multipart/form-data">
       @csrf
       <input type="hidden" name="entity_id" value="{{ $c ? $c->id : '' }}">
       <div class="row">
@@ -82,6 +82,14 @@
             <label for="end_year">FINANCIAL YEAR TO</label>
             <input type="date" name="end_year" id="end_year" class="form-control" value="{{ $c ? $c->financial_year_end : $financial_year_end }}" @if($c) disabled @endif>
          </div>
+         <div class="col-12"><div class="fna-note" style="font-weight:700;margin:4px 0 8px">PRINTED ON INVOICES</div></div>
+         <div class="col-md-3 mb-3"><label for="pan">COMPANY PAN</label><input class="form-control" name="pan" id="pan" maxlength="10" value="{{ $v('pan') }}" style="text-transform:uppercase"></div>
+         <div class="col-md-5 mb-3"><label for="tagline">LINE UNDER THE TITLE</label><input class="form-control" name="tagline" id="tagline" maxlength="120" placeholder="e.g. Consulting Services" value="{{ $v('tagline') }}"></div>
+         <div class="col-md-4 mb-3"><label for="bank_name">BANK</label><input class="form-control" name="bank_name" id="bank_name" maxlength="120" placeholder="e.g. ICICI Bank Saket" value="{{ $v('bank_name') }}"></div>
+         <div class="col-md-4 mb-3"><label for="bank_account">ACCOUNT NUMBER</label><input class="form-control" name="bank_account" id="bank_account" maxlength="30" value="{{ $v('bank_account') }}"></div>
+         <div class="col-md-3 mb-3"><label for="bank_ifsc">IFSC</label><input class="form-control" name="bank_ifsc" id="bank_ifsc" maxlength="15" value="{{ $v('bank_ifsc') }}" style="text-transform:uppercase"></div>
+         <div class="col-md-5 mb-3"><label for="bank_branch">BRANCH</label><input class="form-control" name="bank_branch" id="bank_branch" maxlength="80" value="{{ $v('bank_branch') }}"></div>
+         <div class="col-md-6 mb-3"><label for="signature">SIGNATURE IMAGE (PNG OR JPG, UNDER 1 MB)</label><input class="form-control" type="file" name="signature" id="signature" accept="image/png,image/jpeg">@if($c && !empty($c->signature_file))<small class="text-muted">A signature is saved. Choose a file to replace it.</small>@endif @error('signature')<div class="fna-err">{{ $message }}</div>@enderror</div>
       </div>
       <div class="mt-1 d-flex align-items-center gap-3">
          <button class="btn btn-gray-800" type="submit">Save company</button>

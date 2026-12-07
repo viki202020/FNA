@@ -110,6 +110,22 @@ class MerchantController extends Controller{
          return redirect()->back()->withErrors(['Invalid username/password']);
       }
    }
+   /** PAN, tagline, bank details and signature image printed on invoices. The signature is kept outside the web root. */
+   private function invoiceDetails($entity, $req){
+      $entity->pan = strtoupper(trim((string) $req->input('pan'))) ?: null;
+      $entity->tagline = trim((string) $req->input('tagline')) ?: null;
+      $entity->bank_name = trim((string) $req->input('bank_name')) ?: null;
+      $entity->bank_account = trim((string) $req->input('bank_account')) ?: null;
+      $entity->bank_ifsc = strtoupper(trim((string) $req->input('bank_ifsc'))) ?: null;
+      $entity->bank_branch = trim((string) $req->input('bank_branch')) ?: null;
+      if($req->hasFile('signature')){
+         $f = $req->file('signature');
+         $dir = storage_path('app/signatures'); if(!is_dir($dir)){ @mkdir($dir, 0775, true); }
+         $name = Session::get('merchant_id').'-'.time().'.'.($f->getClientOriginalExtension() === 'png' ? 'png' : 'jpg');
+         $f->move($dir, $name);
+         $entity->signature_file = $name;
+      }
+   }
    public function addEntity(Request $req){
       $city = $req->input('city');
       $frequency = $req->input('frequency');
@@ -129,6 +145,8 @@ class MerchantController extends Controller{
          'email' => 'required',
          'name' => 'required',
          'tan' => ['nullable', 'regex:/^[A-Za-z]{4}[0-9]{5}[A-Za-z]$/'],
+         'pan' => ['nullable', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/'],
+         'signature' => 'nullable|file|mimes:png,jpg,jpeg|max:1024',
          'gst' => [function($attribute,$value,$fail){ $message = TaxId::error($value); if($message){ $fail($message); } }],
       ]);
       if(!empty($req->input('entity_id'))){
@@ -136,6 +154,7 @@ class MerchantController extends Controller{
          $entity->name = $name;
          $entity->gst_number = $gst;
          $entity->tan = strtoupper(trim((string) $req->input('tan'))) ?: null;
+         $this->invoiceDetails($entity, $req);
          $entity->frequency = $frequency;
          $entity->address = $address; 
          $entity->city = $city;
@@ -154,6 +173,7 @@ class MerchantController extends Controller{
          $entity = new Entity;
          $entity->gst_number = $gst;
          $entity->tan = strtoupper(trim((string) $req->input('tan'))) ?: null;
+         $this->invoiceDetails($entity, $req);
          $entity->name = $name;
          $entity->frequency = $frequency;
          $entity->address = $address; 
