@@ -108,8 +108,8 @@ class GstJson
                 $t = GstReports::lineTax($l, $d->supply);
                 $code = trim((string) $l->hsn); $k = $code . '|' . (float) $l->tax_rate;
                 $qtySign = ($d->kind === 'credit' && !in_array($code . '|' . round((float) $l->rate, 2), $origRates, true)) ? 0 : $sign;
-                $h = $hs[$seg][$k] ?? ['hsn_sc' => $code, 'desc' => mb_substr((string) $l->description, 0, 30), 'uqc' => (strpos($code, '99') === 0) ? 'NA' : 'NOS', 'qty' => 0.0, 'rt' => (float) $l->tax_rate, 'txval' => 0.0, 'iamt' => 0.0, 'camt' => 0.0, 'samt' => 0.0, 'csamt' => 0];
-                $h['qty'] += $qtySign * $l->qty; $h['txval'] += $sign * $l->amount; $h['iamt'] += $sign * $t['igst']; $h['camt'] += $sign * $t['cgst']; $h['samt'] += $sign * $t['sgst'];
+                $h = $hs[$seg][$k] ?? ['hsn_sc' => $code, 'desc' => mb_substr((string) $l->description, 0, 30), 'uqc' => (strpos($code, '99') === 0) ? 'NA' : 'NOS', 'qty' => 0.0, 'rt' => (float) $l->tax_rate, 'txval' => 0.0, 'iamt' => 0.0, 'camt' => 0.0, 'samt' => 0.0, 'csamt' => 0, 'val' => 0.0];
+                $h['qty'] += $qtySign * $l->qty; $h['txval'] += $sign * $l->amount; $h['val'] += $sign * ($l->amount + $t['igst'] + $t['cgst'] + $t['sgst']); $h['iamt'] += $sign * $t['igst']; $h['camt'] += $sign * $t['cgst']; $h['samt'] += $sign * $t['sgst'];
                 $hs[$seg][$k] = $h;
             }
         }
@@ -118,7 +118,9 @@ class GstJson
             $i = 0; $list = [];
             foreach ($rows as $h) {
                 if ($h['hsn_sc'] === '') { $warn[] = 'A line with no HSN/SAC ("' . $h['desc'] . '") is left out of Table 12. Add the code on the invoice.'; continue; }
-                if ($h['qty'] <= 0 || $h['txval'] <= 0) { $warn[] = 'HSN ' . $h['hsn_sc'] . ' nets to nil or less after credit notes, so it is left out of Table 12 (the portal rejects negative quantities).'; continue; }
+                $service = strpos($h['hsn_sc'], '99') === 0;
+                if ($service) { $h['qty'] = 0.0; }
+                if (($h['qty'] <= 0 && !$service) || $h['txval'] <= 0) { $warn[] = 'HSN ' . $h['hsn_sc'] . ' nets to nil or less after credit notes, so it is left out of Table 12 (the portal rejects negative quantities).'; continue; }
                 $list[] = ['num' => ++$i] + array_map(fn($v) => is_float($v) ? self::r($v) : $v, $h);
             }
             $hsn['hsn_' . $seg] = $list;
@@ -133,15 +135,15 @@ class GstJson
             $det[] = ['doc_num' => ++$i === 1 ? 1 : 5, 'doc_typ' => $label, 'docs' => [['num' => 1, 'from' => $all->first()->number, 'to' => $all->last()->number, 'totnum' => $all->count(), 'cancel' => $cancel, 'net_issue' => $all->count() - $cancel]]];
         }
 
-        $json = ['gstin' => $gstin, 'fp' => self::period($ym), 'gt' => 0, 'cur_gt' => 0];
+        $json = ['gstin' => $gstin, 'fp' => self::period($ym)];
         if ($b2b) { $json['b2b'] = array_values($b2b); }
         if ($b2cl) { $json['b2cl'] = array_values($b2cl); }
         if ($b2cs) { $json['b2cs'] = array_values($b2cs); }
         if ($cdnr) { $json['cdnr'] = array_values($cdnr); }
         if ($cdnur) { $json['cdnur'] = $cdnur; }
-        if ($hsn['hsn_b2b'] || $hsn['hsn_b2c']) { $json['hsn'] = $hsn; }
-        if ($det) { $json['doc_issue'] = ['doc_det' => $det]; }
-        $warn[] = 'Aggregate turnover (gt, cur_gt) is left as 0: enter it on the portal.';
+        if (!$hsn['hsn_b2c']) { unset($hsn['hsn_b2c']); }
+        $json['hsn'] = $hsn;   // the community-documented schema lists hsn and doc_issue as required
+        $json['doc_issue'] = ['doc_det' => $det];
         return [$json, array_values(array_unique($warn))];
     }
 

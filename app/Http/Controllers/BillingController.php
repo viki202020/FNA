@@ -164,7 +164,8 @@ class BillingController extends Controller
         $headsAll = DB::table('head')->where('status', 1)->orderBy('name')->get(['id', 'name']);
         $origDoc = $doc->against_id ? DB::table('billing_docs')->where('id', $doc->against_id)->first() : null;
         $noteDocs = in_array($doc->kind, ['sales', 'purchase']) ? DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('against_id', $id)->orderBy('id')->get() : collect();
-        return view('billing.show', ['origDoc' => $origDoc, 'noteDocs' => $noteDocs, 'headsAll' => $headsAll, 'partyIssues' => $partyIssues, 'tdsSuggest' => $tdsSuggest, 'notes' => $notes, 'lineSettlements' => $lineSettlements, 'me' => Session::get('id'), 'banks' => $banks, 'doc' => $doc, 'lines' => $lines, 'settlements' => $settlements, 'heads' => $heads]);
+        $askTds = $doc->kind === 'purchase' && in_array($doc->status, ['open', 'part']) && $party && !(int) ($party->tds_asked ?? 0);
+        return view('billing.show', ['askTds' => $askTds, 'party' => $party, 'origDoc' => $origDoc, 'noteDocs' => $noteDocs, 'headsAll' => $headsAll, 'partyIssues' => $partyIssues, 'tdsSuggest' => $tdsSuggest, 'notes' => $notes, 'lineSettlements' => $lineSettlements, 'me' => Session::get('id'), 'banks' => $banks, 'doc' => $doc, 'lines' => $lines, 'settlements' => $settlements, 'heads' => $heads]);
     }
 
     /** Sets the expense account on each line of a draft purchase bill (for example one created from GSTR-2B). */

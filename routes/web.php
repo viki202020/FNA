@@ -125,6 +125,7 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/reopen-year/close-again', [AccountController::class,'closeAgain'])->middleware('admin');
    Route::get('/merchant/tds', [TdsController::class,'index']);
    Route::post('/merchant/tds/challan', [TdsController::class,'save']);
+   Route::post('/merchant/party/{id}/tds', [TdsController::class,'party'])->whereNumber('id');
    Route::post('/merchant/tds/reconcile', [TdsController::class,'reconcile']);
    Route::get('/merchant/tds/certificate', [TdsController::class,'certificate']);
    Route::get('/merchant/tds/{part}.csv', [TdsController::class,'csv']);

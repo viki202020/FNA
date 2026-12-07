@@ -109,4 +109,18 @@ class TdsController extends Controller
         }
         return view('tds.certificate', ['groups' => $groups, 'cur' => $cur, 'chal' => $chal, 'entity' => \App\Support\FinancialYears::entity(), 'form' => TdsReturn::formName($cur['fy'])]);
     }
+
+    /** Saves a supplier's TDS position from the pop-up on a bill: applicable or not, section, rate (20% unless chosen otherwise) and PAN. */
+    public function party(Request $request, $id)
+    {
+        $request->validate(['applicable' => 'required|in:0,1', 'rate' => 'required|numeric|min:0|max:30', 'section' => 'nullable|max:12', 'pan' => ['nullable', 'regex:/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/']],
+            ['pan.regex' => 'A PAN looks like ABCDE1234F.']);
+        $p = DB::table('customer')->where('id', $id)->where('merchant', Session::get('merchant_id'))->first();
+        abort_unless($p, 404);
+        $data = ['tds_status' => (int) $request->input('applicable'), 'tds_rate' => (string) ((float) $request->input('rate') + 0), 'tds_section' => $request->input('section') ?: null, 'tds_asked' => 1];
+        if ($request->filled('pan')) { $data['pan'] = strtoupper($request->input('pan')); }
+        if ($data['tds_status'] === 1 && empty($data['tds_section'])) { return back()->withErrors(['Choose the section when TDS applies.']); }
+        DB::table('customer')->where('id', $id)->update($data);
+        return back()->with('success_msg', 'TDS details saved for ' . ($p->display_name ?: $p->first_name) . '.');
+    }
 }

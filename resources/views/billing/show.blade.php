@@ -54,6 +54,27 @@
 @if(in_array($doc->status,['open','part']) && !$isNote)
    <div class="mt-3"><a class="btn btn-outline-primary" href="{{ url('merchant/billing/'.$doc->id.'/raise-note') }}">{{ $S ? 'Raise a credit note' : 'Raise a debit note' }}</a><span class="text-muted" style="font-size:12px;margin-left:8px">For a return, a discount, or a price correction after the {{ $L['one'] }} was posted.</span></div>
 @endif
+@if($askTds)
+<div id="tdsask" style="position:fixed;inset:0;background:rgba(1,54,2,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;z-index:3000">
+   <div style="background:#fff;border-radius:12px;width:100%;max-width:520px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)">
+      <h1 style="font-size:18px;margin:0 0 4px">TDS on {{ $doc->party_name }}</h1>
+      <p class="text-muted" style="margin-bottom:10px">Before this payment, confirm how TDS applies to this supplier. It is saved on the supplier and not asked again.</p>
+      <form method="post" action="{{ url('merchant/party/'.$doc->party_id.'/tds') }}">@csrf
+         <label>DOES TDS APPLY?</label>
+         <select class="form-select mb-2" name="applicable" id="tdsapp"><option value="1">Yes, deduct TDS</option><option value="0">No, not applicable</option></select>
+         <label>SECTION</label>
+         <select class="form-select mb-2" name="section" id="tdssec"><option value="">Select</option>@foreach(\App\Support\TdsChecks::LIMITS as $k=>$l)<option value="{{ $k }}" @if(old('section', $party->tds_section)===$k) selected @endif>{{ $k }} {{ $l[0] }}</option>@endforeach</select>
+         <label>RATE %</label>
+         <select class="form-select mb-2" name="rate">@foreach([20,10,5,2,1,0.1] as $r)<option value="{{ $r }}" @if($r==20) selected @endif>{{ $r }}%@if($r==20) (default, also the rate when there is no PAN)@endif</option>@endforeach</select>
+         <label>SUPPLIER'S PAN</label>
+         <input class="form-control mb-2" name="pan" maxlength="10" placeholder="ABCDE1234F" value="{{ $party->pan }}" style="text-transform:uppercase">
+         @if($errors->any())<div class="alert alert-danger">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+         <div class="mt-3"><button class="btn btn-primary">Save and continue</button> <a class="btn btn-outline-primary" href="{{ url($L['list']) }}">Cancel</a></div>
+      </form>
+   </div>
+</div>
+<script>document.getElementById('tdsapp').onchange=function(){document.getElementById('tdssec').required=this.value==='1';};document.getElementById('tdssec').required=true;</script>
+@endif
 @if(in_array($doc->status,['open','part']) && !$isNote)
    <div class="fna-section-title">{{ $S ? 'Payment received' : 'Payment sent' }}</div>
    @if($errors->any())<div class="alert alert-danger" style="max-width:1000px">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
