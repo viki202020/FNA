@@ -21,6 +21,7 @@
    <div class="row">
       <div class="col-md-2 mb-3"><label>DATE *</label><input type="date" class="form-control" name="voucher_date" required value="{{ old('voucher_date', $voucher->voucher_date ?? $defaultDate) }}"></div>
       <div class="col-md-2 mb-3"><label>VOUCHER NO *</label><input class="form-control" value="{{ $next }}" disabled><small class="text-muted">auto</small></div>
+      <div class="col-md-2 mb-3"><label>ENTRY TYPE</label><select class="form-select" id="jtype"><option value="journal">Journal</option><option value="payment">Payment</option><option value="receipt">Receipt</option><option value="contra">Contra (bank / cash transfer)</option></select></div>
       <div class="col-md-4 mb-3"><label>REFERENCE</label><input class="form-control" name="reference" placeholder="Bill, cheque or file number" value="{{ old('reference', $voucher->reference ?? '') }}"></div>
    </div>
    <div class="fna-tablebox" style="overflow-x:auto"><table class="table" id="jt" style="min-width:980px">
@@ -79,6 +80,21 @@ $(function(){
       var dr=0,cr=0; $('#jbody .jr').each(function(){dr+=num($(this).find('.jdr').val());cr+=num($(this).find('.jcr').val());});
       var d=Math.round((dr-cr)*100)/100; if(d>0) row.find('.jcr').val(d.toFixed(2)); else if(d<0) row.find('.jdr').val((-d).toFixed(2));
       $('#jbody').append(row); recalc();
+   });
+   // entry type: a guide for the first two rows and the second row mirrors the first, so a payment, receipt or contra is two lines
+   var presets={payment:['Debit: who or what was paid (expense or supplier)','Credit: bank or cash paid from'],receipt:['Debit: bank or cash received in','Credit: who paid you or the income account'],contra:['Debit: bank or cash receiving','Credit: bank or cash giving']};
+   function applyType(){
+      var t=$('#jtype').val(), pr=presets[t]; $('.jhint').remove();
+      if(!pr) return;
+      $('#jbody .jr').slice(0,2).each(function(i){ $(this).find('td:first').prepend('<div class="jhint" style="font-size:11px;color:var(--fna-green);font-weight:700;margin-bottom:2px">'+pr[i]+'</div>'); });
+   }
+   $('#jtype').on('change',applyType);
+   $('#jbody').on('input','.jr:first-child .jdr,.jr:first-child .jcr',function(){
+      if($('#jtype').val()==='journal') return;
+      var r1=$('#jbody .jr').eq(0), r2=$('#jbody .jr').eq(1);
+      var dr=num(r1.find('.jdr').val());
+      r1.find('.jcr').val(''); r2.find('.jdr').val(''); r2.find('.jcr').val(dr>0?dr.toFixed(2):'');
+      recalc();
    });
    recalc();
 });
