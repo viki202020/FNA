@@ -59,8 +59,15 @@ class BillingPosting
         return ($a !== '' && $a === $b) ? 'intra' : 'inter';
     }
 
-    /** Posts the document. Returns the voucher number or throws. */
+    /** Posts the document and keeps a PDF copy of an invoice or note. Returns the voucher number or throws. */
     public static function post($docId)
+    {
+        $number = self::postDoc($docId);
+        InvoicePdf::save($docId);
+        return $number;
+    }
+
+    private static function postDoc($docId)
     {
         return DB::transaction(function () use ($docId) {
             $doc = DB::table('billing_docs')->where('id', $docId)->lockForUpdate()->first();

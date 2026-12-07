@@ -193,4 +193,18 @@ class BillingController extends Controller
             return redirect($base)->with('error_msg', 'Not posted: ' . $e->getMessage());
         }
     }
+
+    /** The PDF of a posted invoice or note: the copy kept at posting, or made now (always made now when void, so it shows VOID). */
+    public function pdf($id)
+    {
+        $doc = DB::table('billing_docs')->where('merchant_id', $this->merchant())->where('id', $id)->first();
+        abort_unless($doc && $doc->number && in_array($doc->kind, ['sales', 'credit', 'debit']), 404);
+        $path = \App\Support\InvoicePdf::path($doc);
+        if ($doc->status === 'void' || !is_file($path)) {
+            $bytes = \App\Support\InvoicePdf::render($id);
+            if ($doc->status !== 'void') { @file_put_contents($path, $bytes); }
+            return response($bytes, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="' . $doc->number . '.pdf"']);
+        }
+        return response()->file($path, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="' . $doc->number . '.pdf"']);
+    }
 }

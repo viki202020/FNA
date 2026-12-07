@@ -148,6 +148,7 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::get('/merchant/invoices/new', [BillingController::class,'create']);
    Route::get('/merchant/bills/new', [BillingController::class,'create']);
    Route::get('/merchant/billing/{id}/raise-note', [BillingController::class,'raiseNote'])->whereNumber('id');
+   Route::get('/merchant/billing/{id}/pdf', [BillingController::class,'pdf'])->whereNumber('id');
    Route::post('/merchant/billing/save', [BillingController::class,'store']);
    Route::get('/merchant/invoices/{id}', [BillingController::class,'show'])->whereNumber('id');
    Route::get('/merchant/bills/{id}', [BillingController::class,'show'])->whereNumber('id');

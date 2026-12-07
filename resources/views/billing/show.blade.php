@@ -16,6 +16,7 @@
 @if(session('warn_msg'))<div class="alert alert-danger">{{ session('warn_msg') }}</div>@endif
 @if(count($partyIssues))<div class="alert alert-danger" style="max-width:1000px"><strong>Details missing for {{ $doc->party_name }}:</strong>@foreach($partyIssues as $i)<div>&bull; {{ $i['text'] }}</div>@endforeach<div style="margin-top:4px">Add them under <a href="{{ url('merchant/customers') }}">Customers</a>.</div></div>@endif
 <p class="text-muted mb-2">{{ $L['party'] }}: <strong style="color:var(--fna-ink)">{{ $doc->party_name }}</strong> &middot; Date {{ date('d/m/Y', strtotime($doc->doc_date)) }} &middot; Due {{ $doc->due_date ? date('d/m/Y', strtotime($doc->due_date)) : '-' }} &middot; {{ $doc->supply==='intra' ? 'CGST + SGST' : 'IGST' }}@if($doc->reference) &middot; Their number {{ $doc->reference }}@endif</p>
+@if($doc->number && in_array($doc->kind,['sales','credit','debit']))<p class="mb-2"><a class="btn btn-outline-primary btn-sm" target="_blank" href="{{ url('merchant/billing/'.$doc->id.'/pdf') }}">Download PDF</a> <span class="text-muted" style="font-size:12px">A PDF copy is saved automatically when you post.</span></p>@endif
 @if($origDoc)<p class="mb-2">Raised against <a class="fw-bold" href="{{ url('merchant/'.($origDoc->kind==='sales'?'invoices':'bills').'/'.$origDoc->id) }}">{{ $origDoc->number }}</a>. It reduces what is owed on that {{ $origDoc->kind==='sales'?'invoice':'bill' }} by {{ number_format($doc->total,2) }}.</p>@endif
 <div class="fna-tablebox" style="max-width:1000px">
    <table class="table">
