@@ -57,7 +57,7 @@
                      <select class="form-control"  id="bank" name="bank" required>
                         <option value="">Select Bank</option>
                         @foreach($banks as $bank)
-                           <option value="{{$bank->id}}">{{$bank->name}}</option>
+                           <option value="{{$bank->id}}" @if((string) request('bank') === (string) $bank->id) selected @endif>{{$bank->name}}</option>
                         @endforeach
                      </select>
                   </div>                 

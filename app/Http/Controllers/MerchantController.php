@@ -668,6 +668,7 @@ class MerchantController extends Controller{
       $stored = $req->file('csv_file')->store('temp');
       Excel::import($import, $stored);
       \Illuminate\Support\Facades\Storage::delete($stored);   // the uploaded file is not kept on the server
+      if ($import->saved > 0 && $bank && DB::table('bank_download_settings')->where(['merchant_id' => Session::get('merchant_id'), 'head_id' => $bank, 'enabled' => 1])->exists()) { \App\Support\BankDownloads::finish($bank, 'imported'); }
       $returns = \App\Support\ReturnDetector::scan();   // payments the bank has taken back are recognised and reversed
       return redirect('merchant/uncategorized-data')->with('bank_upload_summary', [
          'returns'  => $returns,

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\MerchantController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BankDownloadController;
 use App\Http\Controllers\FixedAssetController;
 use App\Http\Controllers\CompanySwitchController;
 use App\Http\Controllers\MatchController;
@@ -135,6 +136,10 @@ Route::group(['middleware' => ['checklogin']], function () {
    Route::post('/merchant/add-company', [CompanySwitchController::class,'add']);
    Route::post('/merchant/party/{id}/tds', [TdsController::class,'party'])->whereNumber('id');
    Route::post('/merchant/tds/reconcile', [TdsController::class,'reconcile']);
+   Route::get('/merchant/bank-download', [BankDownloadController::class,'index']);
+   Route::get('/merchant/bank-download/status', [BankDownloadController::class,'status']);
+   Route::post('/merchant/bank-download/settings', [BankDownloadController::class,'settings'])->middleware('admin');
+   Route::post('/merchant/bank-download/clear', [BankDownloadController::class,'clear']);
    Route::post('/merchant/tds/return-details', [TdsController::class,'returnDetails']);
    Route::get('/merchant/tds/return-file', [TdsController::class,'returnFile']);
    Route::get('/merchant/tds/certificate', [TdsController::class,'certificate']);

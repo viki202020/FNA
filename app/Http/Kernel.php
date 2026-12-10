@@ -45,6 +45,7 @@ class Kernel extends HttpKernel
         ],
         'checklogin' => [            
             \App\Http\Middleware\CheckLoginStatus::class,
+            \App\Http\Middleware\BankDownloadLock::class,
         ],
     ];
 

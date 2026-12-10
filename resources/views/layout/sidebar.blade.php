@@ -18,6 +18,7 @@
       ['Data analytics', '/merchant/data-analytics', ['merchant/data-analytics*']],
       ['head', 'Upload'],
       ['Bank txns file', '/merchant/upload-csv', ['merchant/upload-csv*']],
+      ['Daily bank statements', '/merchant/bank-download', ['merchant/bank-download*']],
       ['Opening balances', '/merchant/opening-balance', ['merchant/opening-balance*']],
       ['Inventorise', '/merchant/inventorise', ['merchant/inventorise*']],
       ['GST reports', '/merchant/gst-reports', ['merchant/gst-reports*']],

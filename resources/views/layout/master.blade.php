@@ -131,6 +131,31 @@
       <script src="{{ URL::asset('public/assets/js/volt.js')}}"></script> 
       <meta name="fna-base" content="{{ url('/') }}">
       <script src="{{ URL::asset('public/assets/js/fna-keys.js')}}"></script>
+      @if(session()->has('merchant_id'))
+      <div id="bankdl" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;align-items:center;justify-content:center"><div style="background:#fff;border-radius:10px;max-width:460px;padding:22px;box-shadow:0 8px 30px rgba(0,0,0,.3)">
+        <p id="bankdl-msg" style="font-size:16px;margin:0 0 14px"></p><p id="bankdl-must" style="color:#b00020;display:none;margin:0 0 12px">This is the last reminder. FNA stays locked until the statement is uploaded.</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button id="bankdl-n" class="btn btn-outline-secondary">N</button><a id="bankdl-y" class="btn btn-primary" href="#">Y</a></div></div></div>
+      <script>
+      (function(){
+        var box=document.getElementById('bankdl'), base=document.querySelector('meta[name=fna-base]').content;
+        function check(){
+          fetch(base+'/merchant/bank-download/status',{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(d){
+            var a=d.alert; if(!a){box.style.display='none';return;}
+            var seen=''; try{seen=sessionStorage.getItem('bankdl-'+a.head_id)||''}catch(e){}
+            if(!a.mandatory && seen===a.slot){box.style.display='none';return;}
+            document.getElementById('bankdl-msg').textContent='The statement from '+a.bank+' needs to be downloaded for '+a.from+' to '+a.to+'. Are you ready?';
+            document.getElementById('bankdl-must').style.display=a.mandatory?'block':'none';
+            document.getElementById('bankdl-n').style.display=a.mandatory?'none':'';
+            document.getElementById('bankdl-y').href=base+'/merchant/bank-download';
+            document.getElementById('bankdl-n').onclick=function(){try{sessionStorage.setItem('bankdl-'+a.head_id,a.slot)}catch(e){} box.style.display='none';};
+            if(a.mandatory&&location.pathname.indexOf('bank-download')>-1){box.style.display='none';return;}
+            box.style.display='flex';
+          }).catch(function(){});
+        }
+        check(); setInterval(check,60000);
+      })();
+      </script>
+      @endif
       @stack('script-js')
   </body>
 </html>
